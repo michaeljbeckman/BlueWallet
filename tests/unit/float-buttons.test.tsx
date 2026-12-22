@@ -2,6 +2,7 @@ import React from 'react';
 import { act, render } from '@testing-library/react-native';
 import { View } from 'react-native';
 import { FButton, FContainer } from '../../components/FloatButtons';
+jest.mock('react-native-drawer-layout', () => ({ Drawer: () => null }));
 
 jest.mock('../../components/themes', () => {
   const actual = jest.requireActual('../../components/themes');

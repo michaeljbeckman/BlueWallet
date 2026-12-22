@@ -17,6 +17,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import { useTheme } from './themes';
 import { isDesktop } from '../blue_modules/environment';
 import { shouldUseWideLayout } from '../blue_modules/layout';
+import { DrawerStatusContext } from '@react-navigation/drawer';
 import debounce from '../blue_modules/debounce';
 import { withAlpha } from './color';
 
@@ -76,11 +77,11 @@ export const getFloatingButtonReservedHeight = (fontScale = 1, bottomInset = 0):
   getScaledButtonHeight(fontScale) + FLOAT_BUTTON_LIST_CLEARANCE + getFloatButtonBottomOffset(bottomInset) - bottomInset;
 
 // Prefer the measured parent width: in Catalyst/iPad sheets it is much narrower than the window.
-const getFloatButtonAvailableWidth = (windowWidth: number, isWideLayout: boolean, parentWidth?: number): number => {
+const getFloatButtonAvailableWidth = (windowWidth: number, isDrawerOpen: boolean, parentWidth?: number): number => {
   if (parentWidth !== undefined && parentWidth > 0) {
     return Math.max(0, Math.ceil(parentWidth - LAYOUT.CONTAINER_SIDE_MARGIN * 2));
   }
-  const drawerOffset = isWideLayout ? LAYOUT.DRAWER_WIDTH : 0;
+  const drawerOffset = isDrawerOpen ? Math.min(windowWidth, LAYOUT.DRAWER_WIDTH) : 0;
   return Math.max(0, Math.ceil(windowWidth - drawerOffset - LAYOUT.CONTAINER_SIDE_MARGIN * 2));
 };
 
@@ -454,13 +455,14 @@ export const FContainer = forwardRef<View, FContainerProps>((props, ref) => {
   const insets = useSafeAreaInsets();
   const { height, width, fontScale } = useWindowDimensions();
   const isWideLayout = shouldUseWideLayout(width, height);
+  const isDrawerOpen = React.useContext(DrawerStatusContext) === 'open';
   const isCompactLayout = width < REGULAR_LAYOUT_MIN_WIDTH;
   const scaledButtonHeight = getScaledButtonHeight(fontScale);
 
   const childrenCount = React.Children.toArray(props.children).filter(Boolean).length;
 
   const [parentWidth, setParentWidth] = useState<number | undefined>();
-  const availableWidth = useMemo(() => getFloatButtonAvailableWidth(width, isWideLayout, parentWidth), [width, isWideLayout, parentWidth]);
+  const availableWidth = useMemo(() => getFloatButtonAvailableWidth(width, isDrawerOpen, parentWidth), [width, isDrawerOpen, parentWidth]);
 
   const [layoutReady, setLayoutReady] = useState<boolean>(() => availableWidth > 0);
   const { calculateButtonWidth, calculateVisualParameters, calculateContainerHeight, buttonFontSize } = useFloatButtonLayout(

@@ -1,3 +1,4 @@
+import { useDrawerStatus } from '@react-navigation/drawer';
 import React, { useCallback, useContext, useEffect, useReducer, useRef, useMemo } from 'react';
 import { useNavigation, useFocusEffect, useIsFocused } from '@react-navigation/native';
 import {
@@ -30,7 +31,6 @@ import WalletsCarousel, {
 import loc from '../../loc';
 import ActionSheet from '../ActionSheet';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { shouldUseWideLayout } from '../../blue_modules/layout';
 import { ConnectionPollContext } from '../../navigation/ConnectionPollContext';
 import { RootParamList } from '../../navigation/RootParamList';
 import { useStorage } from '../../hooks/context/useStorage';
@@ -93,8 +93,8 @@ const WalletsList: React.FC = () => {
   const currentWalletIndex = useRef<number>(0);
   const { wallets, getTransactions, refreshAllWalletTransactions, addWallet, saveToDisk, setSharedCosigner } = useStorage();
   const { isTotalBalanceEnabled, isElectrumDisabled } = useSettings();
-  const { height, width, fontScale } = useWindowDimensions();
-  const isWideLayout = shouldUseWideLayout(width, height);
+  const { width, fontScale } = useWindowDimensions();
+  const isSidebarVisible = useDrawerStatus() === 'open';
   const insets = useSafeAreaInsets();
   const carouselHeight = getWalletCarouselHeight(fontScale);
   const transactionItemHeight = Math.round(TX_ROW_BASE_HEIGHT * fontScale);
@@ -113,7 +113,7 @@ const WalletsList: React.FC = () => {
     },
     listHeaderBack: {
       backgroundColor: colors.background,
-      paddingTop: isWideLayout ? 8 : 0,
+      paddingTop: isSidebarVisible ? 8 : 0,
       minHeight: sectionHeaderHeight,
     },
     listHeaderText: {
@@ -188,11 +188,11 @@ const WalletsList: React.FC = () => {
 
   useEffect(() => {
     // new wallet added - no longer auto-scrolls
-    if (!isWideLayout) {
+    if (!isSidebarVisible) {
       // Just update the count, no scrolling
       walletsCount.current = wallets.length;
     }
-  }, [isWideLayout, wallets]);
+  }, [isSidebarVisible, wallets]);
 
   const onBarScanned = useCallback(
     (value: string | undefined, isBBQR = false) => {
@@ -306,19 +306,19 @@ const WalletsList: React.FC = () => {
     (item: { section: SectionData; item: WalletsListItem }) => {
       switch (item.section.key) {
         case WalletsListSections.CAROUSEL:
-          return isWideLayout ? null : renderWalletsCarousel();
+          return isSidebarVisible ? null : renderWalletsCarousel();
         case WalletsListSections.TRANSACTIONS:
           return typeof item.item === 'string' ? null : renderTransactionListsRow(item.item);
         default:
           return null;
       }
     },
-    [isWideLayout, renderTransactionListsRow, renderWalletsCarousel],
+    [isSidebarVisible, renderTransactionListsRow, renderWalletsCarousel],
   );
 
   const renderSectionHeader = useCallback(
     (section: { section: SectionData }) => {
-      if (isWideLayout) {
+      if (isSidebarVisible) {
         return null;
       }
 
@@ -349,7 +349,7 @@ const WalletsList: React.FC = () => {
       }
     },
     [
-      isWideLayout,
+      isSidebarVisible,
       isTotalBalanceEnabled,
       renderListHeaderComponent,
       stylesHook.listHeaderBack,
@@ -460,7 +460,7 @@ const WalletsList: React.FC = () => {
 
   const sections: SectionData[] = useMemo(() => {
     // On large screens, only show transactions section
-    if (isWideLayout) {
+    if (isSidebarVisible) {
       return [{ key: WalletsListSections.TRANSACTIONS, data: dataSource }];
     }
 
@@ -469,18 +469,18 @@ const WalletsList: React.FC = () => {
       { key: WalletsListSections.CAROUSEL, data: [WalletsListSections.CAROUSEL] },
       { key: WalletsListSections.TRANSACTIONS, data: dataSource },
     ];
-  }, [isWideLayout, dataSource]);
+  }, [isSidebarVisible, dataSource]);
 
   // Constants for layout calculations
   const getSectionHeaderHeight = useCallback(() => {
-    return sectionHeaderHeight + (isWideLayout ? Math.round(20 * fontScale) : 0);
-  }, [isWideLayout, sectionHeaderHeight, fontScale]);
+    return sectionHeaderHeight + (isSidebarVisible ? Math.round(20 * fontScale) : 0);
+  }, [isSidebarVisible, sectionHeaderHeight, fontScale]);
 
   const getItemLayout = useCallback(
     (_: unknown, index: number) => {
       const headerHeight = getSectionHeaderHeight();
 
-      if (isWideLayout) {
+      if (isSidebarVisible) {
         // On large screens: only transaction items, no carousel
         return {
           length: transactionItemHeight,
@@ -511,7 +511,7 @@ const WalletsList: React.FC = () => {
         };
       }
     },
-    [isWideLayout, getSectionHeaderHeight, carouselHeight, transactionItemHeight],
+    [isSidebarVisible, getSectionHeaderHeight, carouselHeight, transactionItemHeight],
   );
 
   return (

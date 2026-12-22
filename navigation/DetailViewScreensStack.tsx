@@ -1,3 +1,4 @@
+import { useDrawerStatus } from '@react-navigation/drawer';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, View, Platform, Text, StyleSheet, Pressable, Image, useWindowDimensions } from 'react-native';
@@ -55,8 +56,7 @@ import SettingsTools from '../screen/settings/SettingsTools';
 import PromptPasswordConfirmationSheet from '../screen/PromptPasswordConfirmationSheet';
 import getWalletTransactionsOptions from './helpers/getWalletTransactionsOptions';
 import { createSettingsScreenOptions, getSettingsHeaderOptions } from './helpers/getSettingsHeaderOptions';
-import { isDesktop, isIOS26OrHigher } from '../blue_modules/environment';
-import { shouldUseWideLayout } from '../blue_modules/layout';
+import { isIOS26OrHigher } from '../blue_modules/environment';
 import * as BlueElectrum from '../blue_modules/BlueElectrum';
 import { ConnectionPollContext } from './ConnectionPollContext';
 import ManageWallets from '../screen/wallets/ManageWallets';
@@ -164,13 +164,13 @@ const UpdatingPill: React.FC<UpdatingPillProps> = ({ backgroundColor, textColor 
   />
 );
 
-const DetailViewStackScreensStack = () => {
+const DetailViewStackScreensStack = ({ onCloseDrawer }: { onCloseDrawer: () => void }) => {
   const theme = useTheme();
   const navigation = useNavigation();
   const { walletTransactionUpdateStatus } = useStorage();
   const { isElectrumDisabled } = useSettings();
-  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
-  const isWideLayout = shouldUseWideLayout(windowWidth, windowHeight);
+  const { width: windowWidth } = useWindowDimensions();
+  const isSidebarVisible = useDrawerStatus() === 'open';
   const [electrumConnected, setElectrumConnected] = useState<boolean | null>(null);
 
   // Probe connection health from the UI (e.g. WalletsList focus / 30s timer).
@@ -242,8 +242,14 @@ const DetailViewStackScreensStack = () => {
 
   const RightBarButtons = useMemo(
     () =>
-      isWideLayout ? (
-        <SettingsButton onPress={navigateToSettings} onManageWalletPress={navigateToManageWallets} />
+      isSidebarVisible ? (
+        <>
+          <Pressable accessibilityRole="button" accessibilityLabel={loc._.close} testID="CloseDrawerButton" onPress={onCloseDrawer}>
+            <Icon size={24} name="chevron-left" type="material" color={theme.colors.foregroundColor} />
+          </Pressable>
+          <View style={styles.width24} />
+          <SettingsButton onPress={navigateToSettings} onManageWalletPress={navigateToManageWallets} />
+        </>
       ) : (
         <>
           <AddWalletButton onPress={navigateToAddWallet} />
@@ -251,7 +257,7 @@ const DetailViewStackScreensStack = () => {
           <SettingsButton onPress={navigateToSettings} onManageWalletPress={navigateToManageWallets} />
         </>
       ),
-    [isWideLayout, navigateToAddWallet, navigateToManageWallets, navigateToSettings],
+    [isSidebarVisible, navigateToAddWallet, navigateToManageWallets, navigateToSettings, onCloseDrawer, theme.colors.foregroundColor],
   );
 
   const navigateToElectrumSettings = useCallback(() => {
@@ -307,63 +313,55 @@ const DetailViewStackScreensStack = () => {
       return null;
     };
 
-    if (isIOS26OrHigher) {
-      // Status pills: `unstable_headerLeftItems` + `hidesSharedBackground` avoids the
-      // navigation bar's shared liquid-glass chrome on the pill (solid colors only).
-      return {
-        title: isWideLayout ? loc.wallets.list_title : '',
-        headerLargeTitle: false,
-        headerTransparent: true,
-        unstable_headerLeftItems: (): NativeStackHeaderItem[] => {
-          const element = renderHeaderLeft();
-          if (element == null) {
-            return [];
-          }
-          return [{ type: 'custom', element, hidesSharedBackground: true }];
-        },
-        unstable_headerRightItems: () => {
-          if (isDesktop) {
-            return [];
-          }
-          const items: HeaderRightItem[] = [];
-          if (!isWideLayout) {
-            items.push({
-              type: 'button',
-              label: loc.wallets.add_title,
-              icon: { type: 'sfSymbol', name: 'plus' },
-              variant: 'prominent',
-              tintColor: theme.colors.headerProminentButtonBackgroundColor,
-              identifier: 'AddWalletButton',
-              accessibilityLabel: 'AddWalletButton',
-              onPress: navigateToAddWallet,
-            });
-          }
-          items.push({
-            type: 'button',
-            label: loc.settings.default_title,
-            icon: { type: 'sfSymbol', name: 'ellipsis' },
-            identifier: 'SettingsButton',
-            accessibilityLabel: 'SettingsButton',
-            onPress: navigateToSettings,
-          });
-          return items;
-        },
-      };
-    }
-
     return {
-      title: isWideLayout ? loc.wallets.list_title : '',
+      title: isSidebarVisible ? loc.wallets.list_title : '',
       headerLargeTitle: false,
       headerShadowVisible: false,
-      headerStyle: {
-        backgroundColor: theme.colors.customHeader,
-      },
+      headerStyle: { backgroundColor: theme.colors.customHeader },
       headerLeft: renderHeaderLeft,
-      headerRight: () => (isDesktop ? undefined : RightBarButtons),
+      headerRight: () => RightBarButtons,
+      unstable_headerLeftItems: (): NativeStackHeaderItem[] => {
+        const element = renderHeaderLeft();
+        return element == null ? [] : [{ type: 'custom', element, hidesSharedBackground: true }];
+      },
+      unstable_headerRightItems: () => {
+        const items: HeaderRightItem[] = [];
+        if (isSidebarVisible) {
+          items.push({
+            type: 'button',
+            label: loc._.close,
+            icon: { type: 'sfSymbol', name: 'sidebar.left' },
+            identifier: 'CloseDrawerButton',
+            accessibilityLabel: loc._.close,
+            onPress: onCloseDrawer,
+          });
+        }
+        if (!isSidebarVisible) {
+          items.push({
+            type: 'button',
+            label: loc.wallets.add_title,
+            icon: { type: 'sfSymbol', name: 'plus' },
+            variant: 'prominent',
+            tintColor: theme.colors.headerProminentButtonBackgroundColor,
+            identifier: 'AddWalletButton',
+            accessibilityLabel: 'AddWalletButton',
+            onPress: navigateToAddWallet,
+          });
+        }
+        items.push({
+          type: 'button',
+          label: loc.settings.default_title,
+          icon: { type: 'sfSymbol', name: 'ellipsis' },
+          identifier: 'SettingsButton',
+          accessibilityLabel: 'SettingsButton',
+          onPress: navigateToSettings,
+        });
+        return items;
+      },
     };
   }, [
     RightBarButtons,
-    isWideLayout,
+    isSidebarVisible,
     theme.colors.customHeader,
     theme.colors.headerProminentButtonBackgroundColor,
     theme.colors.foregroundColor,
@@ -377,6 +375,7 @@ const DetailViewStackScreensStack = () => {
     navigateToElectrumSettings,
     navigateToAddWallet,
     navigateToSettings,
+    onCloseDrawer,
     walletTransactionUpdateStatus,
   ]);
 
