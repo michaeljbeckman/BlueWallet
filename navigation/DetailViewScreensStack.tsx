@@ -314,7 +314,7 @@ const DetailViewStackScreensStack = ({ onCloseDrawer }: { onCloseDrawer: () => v
     };
 
     return {
-      title: isSidebarVisible ? loc.wallets.list_title : '',
+      title: '',
       headerLargeTitle: false,
       headerShadowVisible: false,
       headerStyle: { backgroundColor: theme.colors.customHeader },
